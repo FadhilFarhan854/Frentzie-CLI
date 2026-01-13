@@ -1,0 +1,44 @@
+{
+  "name": "prisma-prenji-v1",
+  "version": "1.0.0",
+  "description": "CLI tool to generate CRUD routes from Prisma models with authentication",
+  "main": "dist/index.js",
+  "bin": {
+    "prisma-prenji-v1": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "node build.js",
+    "dev": "node src/index.js",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "prisma",
+    "crud",
+    "generator",
+    "nextjs",
+    "api",
+    "cli"
+  ],
+  "author": "Your Name",
+  "license": "MIT",
+  "dependencies": {
+    "@prisma/adapter-mariadb": "^7.2.0",
+    "@prisma/client": "^7.2.0",
+    "@prisma/internals": "^7.0.0",
+    "bcryptjs": "^3.0.3",
+    "chalk": "^4.1.2",
+    "commander": "^11.1.0",
+    "dotenv": "^17.2.3",
+    "fs-extra": "^11.2.0",
+    "jsonwebtoken": "^9.0.3",
+    "nodemailer": "^7.0.12",
+    "prompts": "^2.4.2"
+  },
+  "devDependencies": {
+    "@types/fs-extra": "^11.0.4",
+    "@types/node": "^20.10.6"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

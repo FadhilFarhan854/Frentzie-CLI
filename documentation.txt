@@ -1,0 +1,588 @@
+================================================================================
+                     PRISMA-PRENJI-V1 CLI DOCUMENTATION
+================================================================================
+
+A powerful CLI tool to generate CRUD routes from Prisma models with 
+authentication, relation validation, and Prisma 7 support and Next 16 (webpack).
+NB: Prisma 7 doesn't support Turbopack
+
+================================================================================
+                              TABLE OF CONTENTS
+================================================================================
+
+1. Installation
+2. Quick Start
+3. Commands Reference
+4. Features
+5. Usage Examples
+6. Generated Code Structure
+7. Best Practices
+8. Troubleshooting
+
+================================================================================
+                              1. INSTALLATION
+================================================================================
+
+Global Installation:
+--------------------
+npm install -g prisma-prenji-v1
+
+Or use directly with npx:
+--------------------------
+npx prisma-prenji-v1 [command]
+
+================================================================================
+                              2. QUICK START
+================================================================================
+
+Step 1: Install Dependencies
+-----------------------------
+npx prisma-prenji-v1 init
+
+Step 2: Setup Prisma Database
+------------------------------
+npx prisma-prenji-v1 setup-prisma
+
+Step 3: Update Prisma Schema
+-----------------------------
+Edit prisma/schema.prisma with your models
+
+Step 4: Migrate Database
+-------------------------
+npx prisma migrate dev --name init
+npx prisma generate
+
+Step 5: Install Role Helper
+----------------------------
+npx prisma-prenji-v1 install-role
+
+Step 6: Generate Auth Routes
+-----------------------------
+npx prisma-prenji-v1 generate-auth
+
+Step 7: Generate CRUD Routes
+-----------------------------
+npx prisma-prenji-v1 generate --model YourModel
+
+================================================================================
+                           3. COMMANDS REFERENCE
+================================================================================
+
+init
+----
+Description: Install all required dependencies
+Usage:       npx prisma-prenji-v1 init
+Installs:    - bcryptjs
+             - jsonwebtoken
+             - @prisma/client
+             - @prisma/adapter-mariadb
+             - dotenv
+             - prisma (dev)
+             - @types/bcryptjs (dev, if TypeScript)
+             - @types/jsonwebtoken (dev, if TypeScript)
+             - @types/node (dev)
+
+setup-prisma
+------------
+Description: Setup Prisma 7 with MariaDB adapter
+Usage:       npx prisma-prenji-v1 setup-prisma
+Prompts:     - Database username (default: root)
+             - Database password
+             - Database name (default: mydb)
+             - Database host (default: localhost)
+             - Database port (default: 3306)
+Creates:     - prisma/schema.prisma
+             - .env file
+             - lib/prisma.ts
+
+generate
+--------
+Description: Generate CRUD routes for a Prisma model
+Usage:       npx prisma-prenji-v1 generate --model <ModelName> [options]
+Options:
+  -m, --model <model>         Model name (required)
+  -o, --output <path>         Output directory (default: app/api)
+  --skip-relation-validation  Skip foreign key validation
+Examples:
+  npx prisma-prenji-v1 generate --model User
+  npx prisma-prenji-v1 generate --model Forum -o src/app/api
+  npx prisma-prenji-v1 generate --model Post --skip-relation-validation
+
+generate-auth
+-------------
+Description: Generate authentication routes
+Usage:       npx prisma-prenji-v1 generate-auth [options]
+Options:
+  -o, --output <path>         Output directory (default: app/api/auth)
+Generates:   - register/route.ts (POST)
+             - login/route.ts (POST)
+             - me/route.ts (GET)
+             - logout/route.ts (POST)
+Requires:    User model with fields: name, email, password, role
+
+install-role
+------------
+Description: Install role.ts helper for authentication
+Usage:       npx prisma-prenji-v1 install-role
+Creates:     lib/role.ts
+Functions:   - verifyToken()
+             - checkRole()
+             - isAdmin()
+             - isSuperAdmin()
+             - isMember()
+             - unauthorizedResponse()
+Base Fields: id, name, email, role (customizable)
+
+debug
+-----
+Description: Show diagnostic information
+Usage:       npx prisma-prenji-v1 debug
+Shows:       - Node.js version
+             - CLI version
+             - @prisma/internals version
+             - Prisma schema status
+             - Available models
+
+================================================================================
+                                4. FEATURES
+================================================================================
+
+Authentication System
+---------------------
+✓ JWT-based authentication
+✓ HTTP-only cookies for token storage
+✓ Password hashing with bcryptjs
+✓ Role-based access control (RBAC)
+✓ Token verification middleware
+
+CRUD Generation
+---------------
+✓ Automatic pagination (GET all)
+✓ Soft delete support (deletedAt field)
+✓ Field validation
+✓ Enum field handling
+✓ Password field exclusion
+✓ TypeScript support
+
+Relation Validation
+-------------------
+✓ Foreign key existence check
+✓ Soft delete awareness for related models
+✓ Required vs optional relation handling
+✓ Multiple relation support
+✓ Better error messages
+✓ Optional skip flag for performance
+
+Prisma 7 Support
+----------------
+✓ MariaDB adapter integration
+✓ Custom output directory (generated/prisma)
+✓ Environment variable configuration
+✓ Interactive database setup
+
+Code Quality
+------------
+✓ TypeScript-first
+✓ Error handling
+✓ Consistent code style
+✓ Security best practices
+✓ Clean generated code
+
+================================================================================
+                            5. USAGE EXAMPLES
+================================================================================
+
+Example 1: Simple Model (No Relations)
+---------------------------------------
+Schema:
+  model Product {
+    id          String   @id @default(uuid())
+    name        String
+    price       Float
+    description String?
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+    deletedAt   DateTime?
+  }
+
+Generate:
+  npx prisma-prenji-v1 generate --model Product
+
+Generated Endpoints:
+  GET    /api/product       - Get all products (paginated)
+  POST   /api/product       - Create product
+  GET    /api/product/[id]  - Get product by ID
+  PUT    /api/product/[id]  - Update product
+  DELETE /api/product/[id]  - Delete product (soft delete)
+
+Example 2: Model with Relations
+--------------------------------
+Schema:
+  model Forum {
+    id              String        @id @default(uuid())
+    title           String
+    content         String
+    forumCategoryId String
+    forumCategory   ForumCategory @relation(fields: [forumCategoryId], references: [id])
+    authorId        String
+    author          User          @relation(fields: [authorId], references: [id])
+    createdAt       DateTime      @default(now())
+    deletedAt       DateTime?
+  }
+
+Generate:
+  npx prisma-prenji-v1 generate --model Forum
+
+Validation Generated:
+  ✓ forumCategoryId → ForumCategory (validated before create/update)
+  ✓ authorId → User (validated before create/update)
+
+Example 3: Model with Enum
+---------------------------
+Schema:
+  enum MembershipStatus {
+    ACTIVE
+    INACTIVE
+    SUSPENDED
+  }
+
+  model User {
+    id               String           @id @default(uuid())
+    name             String
+    email            String           @unique
+    password         String
+    role             String
+    membershipStatus MembershipStatus @default(ACTIVE)
+    createdAt        DateTime         @default(now())
+  }
+
+Generate:
+  npx prisma-prenji-v1 generate --model User
+
+Auto Imports:
+  import { MembershipStatus } from '@/generated/prisma/enums';
+
+Example 4: Complete Project Setup
+----------------------------------
+# 1. Initialize project
+npm create next-app@latest my-project
+cd my-project
+
+# 2. Install CLI dependencies
+npx prisma-prenji-v1 init
+
+# 3. Setup Prisma
+npx prisma-prenji-v1 setup-prisma
+# Follow prompts: username, password, database name
+
+# 4. Create User model in prisma/schema.prisma
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      String
+  createdAt DateTime @default(now())
+  deletedAt DateTime?
+}
+
+# 5. Migrate
+npx prisma migrate dev --name init
+npx prisma generate
+
+# 6. Install auth helper
+npx prisma-prenji-v1 install-role
+
+# 7. Generate auth routes
+npx prisma-prenji-v1 generate-auth
+
+# 8. Generate CRUD for other models
+npx prisma-prenji-v1 generate --model Product
+npx prisma-prenji-v1 generate --model Category
+
+# 9. Run development server
+npm run dev
+
+================================================================================
+                        6. GENERATED CODE STRUCTURE
+================================================================================
+
+Project Structure After Generation
+-----------------------------------
+project/
+├── app/
+│   └── api/
+│       ├── auth/
+│       │   ├── register/
+│       │   │   └── route.ts        # POST - Register new user
+│       │   ├── login/
+│       │   │   └── route.ts        # POST - Login & get token
+│       │   ├── me/
+│       │   │   └── route.ts        # GET - Get current user
+│       │   └── logout/
+│       │       └── route.ts        # POST - Logout
+│       ├── product/
+│       │   ├── route.ts            # GET (all), POST
+│       │   └── [id]/
+│       │       └── route.ts        # GET, PUT, DELETE
+│       └── forum/
+│           ├── route.ts            # GET (all), POST
+│           └── [id]/
+│               └── route.ts        # GET, PUT, DELETE
+├── lib/
+│   ├── prisma.ts                   # Prisma client with adapter
+│   └── role.ts                     # Auth helpers
+├── generated/
+│   └── prisma/
+│       ├── client/                 # Generated Prisma Client
+│       └── enums/                  # TypeScript enums
+├── prisma/
+│   └── schema.prisma               # Database schema
+└── .env                            # Environment variables
+
+Generated Route Template (POST)
+--------------------------------
+import { prisma } from '@/lib/prisma';
+import { isAdmin, unauthorizedResponse } from '@/lib/role';
+import { NextRequest, NextResponse } from 'next/server';
+
+export async function POST(request: NextRequest) {
+    const authResult = await isAdmin(request);
+    if (!authResult.authorized) {
+        return unauthorizedResponse(authResult.error || 'Admin access required');
+    }
+
+    try {
+        const body = await request.json();
+        const { field1, field2, foreignKeyId } = body;
+
+        // Validasi input
+        if (!field1 || !field2) {
+            return NextResponse.json(
+                { error: 'field1, field2 are required' },
+                { status: 400 }
+            );
+        }
+
+        // Validasi foreign key
+        if (!foreignKeyId) {
+            return NextResponse.json(
+                { error: 'RelatedModel ID is required' },
+                { status: 400 }
+            );
+        }
+        
+        const relatedModelExists = await prisma.relatedModel.findFirst({
+            where: {
+                id: foreignKeyId,
+                deletedAt: null,
+            },
+        });
+
+        if (!relatedModelExists) {
+            return NextResponse.json(
+                { error: 'RelatedModel not found' },
+                { status: 404 }
+            );
+        }
+
+        // Create record
+        const model = await prisma.model.create({
+            data: {
+                field1,
+                field2,
+                foreignKeyId,
+            },
+            select: {
+                id: true,
+                field1: true,
+                field2: true,
+                createdAt: true,
+            },
+        });
+
+        return NextResponse.json(
+            {
+                message: 'Model created successfully',
+                data: model,
+            },
+            { status: 201 }
+        );
+    } catch (error) {
+        console.error('Error creating model:', error);
+        return NextResponse.json(
+            { error: 'Internal server error' },
+            { status: 500 }
+        );
+    }
+}
+
+Environment Variables (.env)
+----------------------------
+# Database Configuration
+DATABASE_URL="mysql://root:password@localhost:3306/mydb"
+DATABASE_USER="root"
+DATABASE_PASSWORD="password"
+DATABASE_NAME="mydb"
+DATABASE_HOST="localhost"
+DATABASE_PORT=3306
+
+# JWT Secret (change this in production!)
+JWT_SECRET="your-secret-key-change-this-in-production"
+
+================================================================================
+                           7. BEST PRACTICES
+================================================================================
+
+Security
+--------
+1. Change JWT_SECRET in production
+2. Use strong passwords
+3. Enable HTTPS in production (for secure cookies)
+4. Never commit .env to git
+5. Use role-based access control
+6. Validate all user inputs
+7. Use HTTP-only cookies for tokens
+
+Database
+--------
+1. Always backup before migration
+2. Use soft delete for important data
+3. Create indexes for foreign keys
+4. Use transactions for complex operations
+5. Run migrations in test environment first
+
+Development Workflow
+--------------------
+1. Design schema carefully
+2. Run migrations incrementally
+3. Test generated routes
+4. Customize as needed
+5. Add business logic
+6. Write tests
+7. Document API endpoints
+
+Performance
+-----------
+1. Use --skip-relation-validation for high-traffic endpoints
+2. Add database indexes
+3. Implement caching
+4. Use pagination for large datasets
+5. Monitor query performance
+
+Code Organization
+-----------------
+1. Keep generated code separate
+2. Add custom logic in middleware
+3. Use TypeScript for type safety
+4. Follow Next.js conventions
+5. Document custom modifications
+
+================================================================================
+                           8. TROUBLESHOOTING
+================================================================================
+
+Error: "schema.prisma not found"
+--------------------------------
+Solution: Make sure you're in the project root and have run:
+          npx prisma-prenji-v1 setup-prisma
+          OR
+          npx prisma init
+
+Error: "Model not found in schema.prisma"
+-----------------------------------------
+Solution: Check model name spelling (case-sensitive)
+          Available models: npx prisma-prenji-v1 debug
+
+Error: "User model is missing required fields"
+----------------------------------------------
+Solution: User model must have: name, email, password, role
+          Add missing fields to schema and run migration
+
+Error: "Module not found: bcryptjs"
+-----------------------------------
+Solution: Run: npx prisma-prenji-v1 init
+          Or manually: npm install bcryptjs jsonwebtoken
+
+Error: "Invalid @prisma/internals version"
+------------------------------------------
+Solution: npm uninstall @prisma/internals
+          npm install @prisma/internals@latest
+          npx prisma-prenji-v1 debug
+
+Error: "Prisma Client not generated"
+------------------------------------
+Solution: Run: npx prisma generate
+          Check output path in schema.prisma
+
+Error: "Database connection failed"
+-----------------------------------
+Solution: 1. Check .env DATABASE_URL
+          2. Verify database is running
+          3. Check credentials
+          4. Test connection: npx prisma db pull
+
+Error: "Port already in use"
+----------------------------
+Solution: 1. Change port in next.config.js
+          2. Kill process using port
+          3. Use different port: npm run dev -- -p 3001
+
+Relation Validation Issues
+---------------------------
+Problem: Too many queries, performance slow
+Solution: Use --skip-relation-validation flag
+          Add database indexes
+          Implement caching
+
+Problem: Foreign key valid but validation fails
+Solution: Check if related record has deletedAt set
+          Use findFirst instead of findUnique
+
+Migration Issues
+----------------
+Problem: Migration failed
+Solution: 1. Check database connection
+          2. Review migration SQL
+          3. Roll back: npx prisma migrate reset (dev only!)
+          4. Fix schema and retry
+
+Problem: Schema drift detected
+Solution: npx prisma migrate status
+          npx prisma migrate resolve --applied <migration>
+          Or reset (dev): npx prisma migrate reset
+
+================================================================================
+                              SUPPORT & LINKS
+================================================================================
+
+GitHub Repository: https://github.com/yourusername/prisma-prenji-v1
+Documentation:     https://docs.example.com
+Issues:            https://github.com/yourusername/prisma-prenji-v1/issues
+Prisma Docs:       https://www.prisma.io/docs
+Next.js Docs:      https://nextjs.org/docs
+
+================================================================================
+                                 LICENSE
+================================================================================
+
+MIT License - See LICENSE file for details
+
+================================================================================
+                              VERSION HISTORY
+================================================================================
+
+v1.0.0 (December 2025)
+----------------------
+- Initial release
+- CRUD generation from Prisma models
+- Authentication routes generation
+- Prisma 7 support with MariaDB adapter
+- Relation validation
+- Soft delete support
+- TypeScript support
+- Role-based access control
+
+================================================================================
+                              END OF DOCUMENTATION
+================================================================================
